@@ -3,6 +3,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  schedule:
+    - cron: '0 2 * * *'
 
 permissions:
   contents: read
@@ -13,7 +15,8 @@ jobs:
     timeout-minutes: 10
     services:
       falkordb:
-        image: falkordb/falkordb:latest
+        # Catch upcoming server changes nightly without blocking PRs on edge.
+        image: falkordb/falkordb:${{ github.event_name == 'schedule' && 'edge' || 'latest' }}
         ports:
           - 6379/tcp
         options: >-

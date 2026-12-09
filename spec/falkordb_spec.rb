@@ -52,12 +52,17 @@ describe FalkorDB do
 
   it 'keeps selected graphs and their property names separate' do
     other = client.select_graph("#{@r.graphname}_other")
-    other.query("CREATE (:Other {title: 'other'})")
     begin
+      other.query("CREATE (:Other {title: 'other'})")
       expect(@r.query('MATCH (n) RETURN n').resultset).to eq([[[{'name' => 'src'}]]])
       expect(other.query('MATCH (n) RETURN n').resultset).to eq([[[{'title' => 'other'}]]])
     ensure
-      other.delete
+      begin
+        other.delete
+      rescue FalkorDB::DeleteError => e
+        # A failed CREATE may not have created the graph.
+        raise unless e.message == 'ERR Invalid graph operation on empty key'
+      end
     end
   end
 

@@ -36,8 +36,8 @@ Or use an existing server or [FalkorDB Cloud](https://app.falkordb.cloud).
 
 ### Quickstart
 
-The example creates a temporary graph, queries it, and deletes it. Run it
-with `bundle exec ruby example.rb`.
+The example creates a temporary graph, queries it, and deletes it. Save the
+code below as `example.rb`, then run `bundle exec ruby example.rb`.
 
 ```ruby
 require 'falkordb'
@@ -87,8 +87,10 @@ Replace `require 'redisgraph'` with `require 'falkordb'` and
 
 ## Running the integration tests
 
-CI runs RSpec against the official `falkordb/falkordb:latest` Docker image.
-To run the same suite locally, start a disposable server:
+CI runs RSpec against `falkordb/falkordb:latest` on pull requests and pushes to
+`master`. The nightly run uses `falkordb/falkordb:edge` to catch regressions
+before the next server release. To run the same suite locally, start a
+disposable server:
 
 ```sh
 docker run -d --rm --name falkordb-rb-test -p 127.0.0.1:16379:6379 \
