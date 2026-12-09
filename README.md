@@ -1,37 +1,89 @@
+[![Tests](https://github.com/FalkorDB/falkordb-rb/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/FalkorDB/falkordb-rb/actions/workflows/test.yml)
+[![License](https://img.shields.io/github/license/FalkorDB/falkordb-rb)](LICENSE)
+[![Discussions](https://img.shields.io/badge/Discussions-FalkorDB-blue)](https://github.com/orgs/FalkorDB/discussions)
+[![Discord](https://img.shields.io/discord/1146782921294884966?style=flat-square)](https://discord.gg/6M4QwDXn2w)
+
 # falkordb-rb
 
-The Ruby driver for [FalkorDB](https://www.falkordb.com/). It uses
-[redis-rb](https://github.com/redis/redis-rb) for connection management and
-supports querying, explaining queries, and deleting graphs.
+[![Try Free](https://img.shields.io/badge/Try%20Free-FalkorDB%20Cloud-FF8101?labelColor=FDE900&style=for-the-badge)](https://app.falkordb.cloud)
+
+The Ruby driver for [FalkorDB](https://www.falkordb.com/). Query graphs with
+Cypher, inspect execution plans, and delete graphs from Ruby.
 
 ## Installation
 
-To use the driver from this repository, add it to your Gemfile and run `bundle install`:
+Install from GitHub by adding this to your Gemfile:
 
 ```ruby
 gem 'falkordb', github: 'FalkorDB/falkordb-rb'
 ```
 
+```sh
+bundle install
+```
+
 ## Usage
+
+### Start FalkorDB
+
+Start a local FalkorDB instance with Docker:
+
+```sh
+docker run --rm -p 127.0.0.1:6379:6379 falkordb/falkordb:latest
+```
+
+Or use an existing server or [FalkorDB Cloud](https://app.falkordb.cloud).
+
+### Quickstart
+
+The example creates a temporary graph, queries it, and deletes it. Run it
+with `bundle exec ruby example.rb`.
 
 ```ruby
 require 'falkordb'
+require 'securerandom'
 
 client = FalkorDB.new(host: '127.0.0.1', port: 6379)
-graph = client.select_graph('sample')
-graph.query("CREATE (:Person {name: 'Jim'})")
-result = graph.query('MATCH (p:Person) RETURN p.name')
-result.columns   # => ["p.name"]
-result.resultset # => [["Jim"]]
-graph.explain('MATCH (p:Person) RETURN p.name')
-graph.delete     # permanently deletes the sample graph
-client.close
+
+begin
+  graph = client.select_graph("ruby_demo_#{SecureRandom.hex(8)}")
+  created = graph.query("CREATE (:Person {name: 'Ada'})-[:VISITED]->(:City {name: 'London'})")
+  p created.stats[:nodes_created] # => 2
+
+  query = 'MATCH (p:Person)-[:VISITED]->(c:City) RETURN p.name AS person, c.name AS city'
+  result = graph.query(query)
+  p result.columns   # => ["person", "city"]
+  p result.resultset # => [["Ada", "London"]]
+  puts graph.explain(query)
+
+  graph.delete # Permanently deletes the demo graph.
+ensure
+  client.close
+end
 ```
 
-`FalkorDB.new` accepts redis-rb connection options. Graphs selected from one
-client share its connection but keep their metadata separate. When migrating
-from `redisgraph`, replace `RedisGraph.new(name, options)` with
-`FalkorDB.new(options).select_graph(name)`.
+`graph.query` returns a `FalkorDB::QueryResult` with `columns`, `resultset`,
+and `stats`. `columns` and `resultset` are `nil` when the query has no return
+columns. See the [Cypher reference](https://docs.falkordb.com/cypher/) for query syntax.
+
+### Connection options
+
+`FalkorDB.new` accepts [redis-rb connection options](https://github.com/redis/redis-rb),
+including `host`, `port`, `username`, `password`, and `url`. Use a `rediss://`
+URL for TLS and keep credentials outside your source code:
+
+```ruby
+client = FalkorDB.new(url: ENV.fetch('FALKORDB_URL'))
+```
+
+Graph handles selected from the same client share its connection. Call
+`client.close` when you are done using them.
+
+## Migrating from redisgraph
+
+Replace `require 'redisgraph'` with `require 'falkordb'` and
+`RedisGraph.new(name, options)` with `FalkorDB.new(options).select_graph(name)`.
+`query`, `explain`, and `delete` are methods on the selected graph.
 
 ## Running the integration tests
 
@@ -54,3 +106,7 @@ docker stop falkordb-rb-test
 To use an existing test server, set `FALKORDB_HOST` and `FALKORDB_PORT`
 (defaults: `127.0.0.1` and `6379`). Each example creates and deletes its own
 uniquely named graph.
+
+## License
+
+[BSD 3-Clause](LICENSE).
