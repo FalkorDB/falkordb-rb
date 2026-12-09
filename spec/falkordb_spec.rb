@@ -1,23 +1,7 @@
-require 'helper.rb'
+require_relative 'helper'
 
-require_relative '../lib/redisgraph.rb'
-
-describe RedisGraph do
-  # TODO it would be nice to have something like DisposableRedis
-  # Connect to a Redis server on localhost:6379
-  before(:all) do
-    begin
-      @r = RedisGraph.new("#{described_class}_test")
-      create_graph
-    rescue Redis::BaseError => e
-      $stderr.puts(e)
-    end
-  end
-
-  # Ensure that the graph "rubytest" does not exist
-  after(:all) do
-    @r.delete if @r
-  end
+describe FalkorDB do
+  include_context 'FalkorDB graph'
 
   def create_graph()
     q = """CREATE (t:node {name: 'src'})"""
@@ -26,7 +10,7 @@ describe RedisGraph do
     expect(res.resultset).to be_nil
 
     plan = @r.explain(q)
-    expect(plan).to include("Create")
+    expect(plan).to include(a_string_matching(/^\s*Create\b/))
 
     expect(res.stats[:labels_added]).to eq(1)
     expect(res.stats[:nodes_created]).to eq(1)
@@ -47,25 +31,38 @@ describe RedisGraph do
     it "should delete nodes properly" do
       q = """MATCH (t:node) WHERE t.name = 'src' DELETE t"""
       plan = @r.explain(q)
-      expect(plan).to include("Delete")
+      expect(plan).to include(a_string_matching(/^\s*Delete\b/))
       res = @r.query(q)
       expect(res.resultset).to be_nil
       expect(res.stats[:nodes_deleted]).to eq(1)
     end
   end
 
-  context "edges" do
-    it "should create edges properly" do
-      q = "CREATE (p:node {name: 'src1', color: 'cyan'})-[:edge { weight: 7.8 }]->(:node {name: 'dest1', color: 'magenta'})," \
-        " (:node {name: 'src2'})-[:edge { weight: 12 }]->(q:node_type_2 {name: 'dest2'})"
-      plan = @r.explain(q)
-      expect(plan).to include("Create")
-      res = @r.query(q)
-      expect(res.resultset).to be_nil
-      expect(res.stats[:nodes_created]).to eq(4)
-      expect(res.stats[:properties_set]).to eq(8)
-      expect(res.stats[:relationships_created]).to eq(2)
+  def create_edges
+    q = "CREATE (p:node {name: 'src1', color: 'cyan'})-[:edge { weight: 7.8 }]->(:node {name: 'dest1', color: 'magenta'})," \
+      " (:node {name: 'src2'})-[:edge { weight: 12 }]->(q:node_type_2 {name: 'dest2'})"
+    plan = @r.explain(q)
+    expect(plan).to include(a_string_matching(/^\s*Create\b/))
+    res = @r.query(q)
+    expect(res.resultset).to be_nil
+    expect(res.stats[:nodes_created]).to eq(4)
+    expect(res.stats[:properties_set]).to eq(8)
+    expect(res.stats[:relationships_created]).to eq(2)
+  end
+
+  it 'keeps selected graphs and their property names separate' do
+    other = client.select_graph("#{@r.graphname}_other")
+    other.query("CREATE (:Other {title: 'other'})")
+    begin
+      expect(@r.query('MATCH (n) RETURN n').resultset).to eq([[[{'name' => 'src'}]]])
+      expect(other.query('MATCH (n) RETURN n').resultset).to eq([[[{'title' => 'other'}]]])
+    ensure
+      other.delete
     end
+  end
+
+  context "edges" do
+    before { create_edges }
 
     it "should traverse edges properly" do
       q = """MATCH (a)-[e:edge]->(b:node) RETURN a.name, b, e"""
@@ -78,6 +75,8 @@ describe RedisGraph do
   end
 
   context "update" do
+    before { create_edges }
+
     it "should support adding new properties" do
       q = """MATCH (a {name: 'src1'}) SET a.newval = true"""
       plan = @r.explain(q)
@@ -87,6 +86,7 @@ describe RedisGraph do
     end
 
     it "should print property strings correctly after updates" do
+      @r.query("MATCH (a {name: 'src1'}) SET a.newval = true")
       q = """MATCH (a {name: 'src1'}) RETURN a"""
       res = @r.query(q)
       expect(res.resultset).to eq([[[{"name"=>"src1"}, {"color"=>"cyan"}, {"newval"=>true}]]])

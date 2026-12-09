@@ -1,22 +1,7 @@
-require 'helper.rb'
+require_relative 'helper'
 
-require_relative '../lib/redisgraph.rb'
-
-# based on queries extracted from
-describe RedisGraph do
-  before(:all) do
-    begin
-      @r = RedisGraph.new("#{described_class}_test")
-      create_graph
-    rescue Redis::BaseError => e
-      $stderr.puts(e)
-      exit 1
-    end
-  end
-
-  after(:all) do
-    @r.delete if @r
-  end
+describe FalkorDB do
+  include_context 'FalkorDB graph'
 
   def create_graph()
     q = "CREATE (:Rider {name:'Valentino Rossi'})-[:rides]->(:Team {name:'Yamaha'})," \
@@ -29,8 +14,9 @@ describe RedisGraph do
     stats = res.stats
     expect(stats).to include(:internal_execution_time)
     stats.delete(:internal_execution_time)
-    expect(stats).to eq({
-      labels_added:          2,
+    expect(stats).to match({
+      # Some server releases count distinct labels, others count assignments.
+      labels_added:          satisfy { |count| [2, 6].include?(count) },
       nodes_created:         6,
       properties_set:        6,
       relationships_created: 3

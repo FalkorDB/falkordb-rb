@@ -1,75 +1,56 @@
-[![license](https://img.shields.io/github/license/RedisGraph/redisgraph-rb.svg)](https://github.com/RedisGraph/redisgraph-rb)
-[![CircleCI](https://circleci.com/gh/RedisGraph/redisgraph-rb/tree/master.svg?style=svg)](https://circleci.com/gh/RedisGraph/redisgraph-rb/tree/master)
-[![GitHub issues](https://img.shields.io/github/release/RedisGraph/redisgraph-rb.svg)](https://github.com/RedisGraph/redisgraph-rb/releases/latest)
-[![Codecov](https://codecov.io/gh/RedisGraph/redisgraph-rb/branch/master/graph/badge.svg)](https://codecov.io/gh/RedisGraph/redisgraph-rb)
-[![Gem Version](https://badge.fury.io/rb/redisgraph.svg)](https://badge.fury.io/rb/redisgraph)
+# falkordb-rb
 
-# redisgraph-rb
-[![Forum](https://img.shields.io/badge/Forum-RedisGraph-blue)](https://forum.redislabs.com/c/modules/redisgraph)
-[![Discord](https://img.shields.io/discord/697882427875393627?style=flat-square)](https://discord.gg/gWBRT6P)
-
-`redisgraph-rb` is a Ruby gem client for the [RedisGraph](https://github.com/RedisLabsModules/RedisGraph) module. It relies on `redis-rb` for Redis connection management and provides support for graph QUERY, EXPLAIN, and DELETE commands.
-
-## RedisGraph compatibility
-The current version of `redisgraph-rb` is compatible with RedisGraph versions >= 1.99 (module version: 19900).
-
-### Previous Version
-For RedisGraph versions >= 1.0 and < 2.0 (ie module version: 10202), instead use and refer to
-the redisgraph gem version ~> 1.0.0
-
-which corresponds to the following docker image
-`docker run -p 6379:6379 -it --rm redislabs/redisgraph:1.2.2`
+The Ruby driver for [FalkorDB](https://www.falkordb.com/). It uses
+[redis-rb](https://github.com/redis/redis-rb) for connection management and
+supports querying, explaining queries, and deleting graphs.
 
 ## Installation
-To install, run:
 
-`$ gem install redisgraph`
+To use the driver from this repository, add it to your Gemfile and run `bundle install`:
 
-Or include `redisgraph` as a dependency in your Gemfile.
+```ruby
+gem 'falkordb', github: 'FalkorDB/falkordb-rb'
+```
 
 ## Usage
-```
-require 'redisgraph'
 
-graphname = "sample"
+```ruby
+require 'falkordb'
 
-r = RedisGraph.new(graphname)
-
-cmd = """CREATE (:person {name: 'Jim', age: 29})-[:works]->(:employer {name: 'Dunder Mifflin'})"""
-response = r.query(cmd)
-response.stats
- => {:labels_added=>2, :nodes_created=>2, :properties_set=>3, :relationships_created=>1, :internal_execution_time=>0.705541}
-
-cmd = """MATCH ()-[:works]->(e:employer) RETURN e"""
-
-response = r.query(cmd)
-
-response.print_resultset
---------------------------------
-| e                            |
---------------------------------
-| [{"name"=>"Dunder Mifflin"}] |
---------------------------------
-
-r.delete
- => "Graph removed, internal execution time: 0.416024 milliseconds"
+client = FalkorDB.new(host: '127.0.0.1', port: 6379)
+graph = client.select_graph('sample')
+graph.query("CREATE (:Person {name: 'Jim'})")
+result = graph.query('MATCH (p:Person) RETURN p.name')
+result.columns   # => ["p.name"]
+result.resultset # => [["Jim"]]
+graph.explain('MATCH (p:Person) RETURN p.name')
+graph.delete     # permanently deletes the sample graph
+client.close
 ```
 
-## Specifying Redis options
-RedisGraph connects to an active Redis server, defaulting to `host: localhost, port: 6379`. To provide custom connection parameters, instantiate a RedisGraph object with a `redis_options` hash:
+`FalkorDB.new` accepts redis-rb connection options. Graphs selected from one
+client share its connection but keep their metadata separate. When migrating
+from `redisgraph`, replace `RedisGraph.new(name, options)` with
+`FalkorDB.new(options).select_graph(name)`.
 
-`r = RedisGraph.new("graphname", redis_options= { host: "127.0.0.1", port: 26380 })`
+## Running the integration tests
 
-These parameters are described fully in the documentation for https://github.com/redis/redis-rb
+CI runs RSpec against the official `falkordb/falkordb:latest` Docker image.
+To run the same suite locally, start a disposable server:
 
-## Running tests
-To ensure prerequisites are installed, run the following:
-`bundle install`
+```sh
+docker run -d --rm --name falkordb-rb-test -p 127.0.0.1:16379:6379 \
+  --health-cmd 'redis-cli ping' --health-interval 2s falkordb/falkordb:latest
+```
 
-These tests expect a Redis server with the Graph module loaded to be available at localhost:6379
+Once `docker ps` shows the server as healthy:
 
-The currently compatible version of the RedisGraph module may be run as follows:
-`docker run -p 6379:6379 -it --rm redislabs/redisgraph:2.0-edge`
+```sh
+bundle install
+FALKORDB_PORT=16379 bundle exec rspec --order rand
+docker stop falkordb-rb-test
+```
 
-A simple test suite is provided, and can be run with:
-`rspec`
+To use an existing test server, set `FALKORDB_HOST` and `FALKORDB_PORT`
+(defaults: `127.0.0.1` and `6379`). Each example creates and deletes its own
+uniquely named graph.
