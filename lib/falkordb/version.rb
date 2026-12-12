@@ -1,3 +1,3 @@
-class RedisGraph
+class FalkorDB
   VERSION = '2.0.3'
 end

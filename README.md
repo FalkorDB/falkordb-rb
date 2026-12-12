@@ -1,75 +1,114 @@
-[![license](https://img.shields.io/github/license/RedisGraph/redisgraph-rb.svg)](https://github.com/RedisGraph/redisgraph-rb)
-[![CircleCI](https://circleci.com/gh/RedisGraph/redisgraph-rb/tree/master.svg?style=svg)](https://circleci.com/gh/RedisGraph/redisgraph-rb/tree/master)
-[![GitHub issues](https://img.shields.io/github/release/RedisGraph/redisgraph-rb.svg)](https://github.com/RedisGraph/redisgraph-rb/releases/latest)
-[![Codecov](https://codecov.io/gh/RedisGraph/redisgraph-rb/branch/master/graph/badge.svg)](https://codecov.io/gh/RedisGraph/redisgraph-rb)
-[![Gem Version](https://badge.fury.io/rb/redisgraph.svg)](https://badge.fury.io/rb/redisgraph)
+[![Tests](https://github.com/FalkorDB/falkordb-rb/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/FalkorDB/falkordb-rb/actions/workflows/test.yml)
+[![License](https://img.shields.io/github/license/FalkorDB/falkordb-rb)](LICENSE)
+[![Discussions](https://img.shields.io/badge/Discussions-FalkorDB-blue)](https://github.com/orgs/FalkorDB/discussions)
+[![Discord](https://img.shields.io/discord/1146782921294884966?style=flat-square)](https://discord.gg/6M4QwDXn2w)
 
-# redisgraph-rb
-[![Forum](https://img.shields.io/badge/Forum-RedisGraph-blue)](https://forum.redislabs.com/c/modules/redisgraph)
-[![Discord](https://img.shields.io/discord/697882427875393627?style=flat-square)](https://discord.gg/gWBRT6P)
+# falkordb-rb
 
-`redisgraph-rb` is a Ruby gem client for the [RedisGraph](https://github.com/RedisLabsModules/RedisGraph) module. It relies on `redis-rb` for Redis connection management and provides support for graph QUERY, EXPLAIN, and DELETE commands.
+[![Try Free](https://img.shields.io/badge/Try%20Free-FalkorDB%20Cloud-FF8101?labelColor=FDE900&style=for-the-badge)](https://app.falkordb.cloud)
 
-## RedisGraph compatibility
-The current version of `redisgraph-rb` is compatible with RedisGraph versions >= 1.99 (module version: 19900).
-
-### Previous Version
-For RedisGraph versions >= 1.0 and < 2.0 (ie module version: 10202), instead use and refer to
-the redisgraph gem version ~> 1.0.0
-
-which corresponds to the following docker image
-`docker run -p 6379:6379 -it --rm redislabs/redisgraph:1.2.2`
+The Ruby driver for [FalkorDB](https://www.falkordb.com/). Query graphs with
+Cypher, inspect execution plans, and delete graphs from Ruby.
 
 ## Installation
-To install, run:
 
-`$ gem install redisgraph`
+Install from GitHub by adding this to your Gemfile:
 
-Or include `redisgraph` as a dependency in your Gemfile.
+```ruby
+gem 'falkordb', github: 'FalkorDB/falkordb-rb'
+```
+
+```sh
+bundle install
+```
 
 ## Usage
-```
-require 'redisgraph'
 
-graphname = "sample"
+### Start FalkorDB
 
-r = RedisGraph.new(graphname)
+Start a local FalkorDB instance with Docker:
 
-cmd = """CREATE (:person {name: 'Jim', age: 29})-[:works]->(:employer {name: 'Dunder Mifflin'})"""
-response = r.query(cmd)
-response.stats
- => {:labels_added=>2, :nodes_created=>2, :properties_set=>3, :relationships_created=>1, :internal_execution_time=>0.705541}
-
-cmd = """MATCH ()-[:works]->(e:employer) RETURN e"""
-
-response = r.query(cmd)
-
-response.print_resultset
---------------------------------
-| e                            |
---------------------------------
-| [{"name"=>"Dunder Mifflin"}] |
---------------------------------
-
-r.delete
- => "Graph removed, internal execution time: 0.416024 milliseconds"
+```sh
+docker run --rm -p 127.0.0.1:6379:6379 falkordb/falkordb:latest
 ```
 
-## Specifying Redis options
-RedisGraph connects to an active Redis server, defaulting to `host: localhost, port: 6379`. To provide custom connection parameters, instantiate a RedisGraph object with a `redis_options` hash:
+Or use an existing server or [FalkorDB Cloud](https://app.falkordb.cloud).
 
-`r = RedisGraph.new("graphname", redis_options= { host: "127.0.0.1", port: 26380 })`
+### Quickstart
 
-These parameters are described fully in the documentation for https://github.com/redis/redis-rb
+The example creates a temporary graph, queries it, and deletes it. Save the
+code below as `example.rb`, then run `bundle exec ruby example.rb`.
 
-## Running tests
-To ensure prerequisites are installed, run the following:
-`bundle install`
+```ruby
+require 'falkordb'
+require 'securerandom'
 
-These tests expect a Redis server with the Graph module loaded to be available at localhost:6379
+client = FalkorDB.new(host: '127.0.0.1', port: 6379)
 
-The currently compatible version of the RedisGraph module may be run as follows:
-`docker run -p 6379:6379 -it --rm redislabs/redisgraph:2.0-edge`
+begin
+  graph = client.select_graph("ruby_demo_#{SecureRandom.hex(8)}")
+  created = graph.query("CREATE (:Person {name: 'Ada'})-[:VISITED]->(:City {name: 'London'})")
+  p created.stats[:nodes_created] # => 2
 
-A simple test suite is provided, and can be run with:
-`rspec`
+  query = 'MATCH (p:Person)-[:VISITED]->(c:City) RETURN p.name AS person, c.name AS city'
+  result = graph.query(query)
+  p result.columns   # => ["person", "city"]
+  p result.resultset # => [["Ada", "London"]]
+  puts graph.explain(query)
+
+  graph.delete # Permanently deletes the demo graph.
+ensure
+  client.close
+end
+```
+
+`graph.query` returns a `FalkorDB::QueryResult` with `columns`, `resultset`,
+and `stats`. `columns` and `resultset` are `nil` when the query has no return
+columns. See the [Cypher reference](https://docs.falkordb.com/cypher/) for query syntax.
+
+### Connection options
+
+`FalkorDB.new` accepts [redis-rb connection options](https://github.com/redis/redis-rb),
+including `host`, `port`, `username`, `password`, and `url`. Use a `rediss://`
+URL for TLS and keep credentials outside your source code:
+
+```ruby
+client = FalkorDB.new(url: ENV.fetch('FALKORDB_URL'))
+```
+
+Graph handles selected from the same client share its connection. Call
+`client.close` when you are done using them.
+
+## Migrating from redisgraph
+
+Replace `require 'redisgraph'` with `require 'falkordb'` and
+`RedisGraph.new(name, options)` with `FalkorDB.new(options).select_graph(name)`.
+`query`, `explain`, and `delete` are methods on the selected graph.
+
+## Running the integration tests
+
+CI runs RSpec against `falkordb/falkordb:latest` on pull requests and pushes to
+`master`. The nightly run uses `falkordb/falkordb:edge` to catch regressions
+before the next server release. To run the same suite locally, start a
+disposable server:
+
+```sh
+docker run -d --rm --name falkordb-rb-test -p 127.0.0.1:16379:6379 \
+  --health-cmd 'redis-cli ping' --health-interval 2s falkordb/falkordb:latest
+```
+
+Once `docker ps` shows the server as healthy:
+
+```sh
+bundle install
+FALKORDB_PORT=16379 bundle exec rspec --order rand
+docker stop falkordb-rb-test
+```
+
+To use an existing test server, set `FALKORDB_HOST` and `FALKORDB_PORT`
+(defaults: `127.0.0.1` and `6379`). Each example creates and deletes its own
+uniquely named graph.
+
+## License
+
+[BSD 3-Clause](LICENSE).

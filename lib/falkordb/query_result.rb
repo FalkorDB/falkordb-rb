@@ -1,27 +1,26 @@
 # frozen_string_literal: true
 
-# Data types that can be returned in result sets
-module ValueType
-  UNKNOWN = 0
-  NULL = 1
-  STRING = 2
-  INTEGER = 3
-  BOOLEAN = 4
-  DOUBLE = 5
-  ARRAY = 6
-  EDGE = 7
-  NODE = 8
-  PATH = 9 # TODO: not yet implemented
-end
+class FalkorDB::QueryResult
+  module ValueType
+    UNKNOWN = 0
+    NULL = 1
+    STRING = 2
+    INTEGER = 3
+    BOOLEAN = 4
+    DOUBLE = 5
+    ARRAY = 6
+    EDGE = 7
+    NODE = 8
+    PATH = 9 # TODO: not yet implemented
+  end
 
-class QueryResult
   attr_accessor :columns
   attr_accessor :resultset
   attr_accessor :stats
 
   def initialize(response, opts = {})
     # The response for any query is expected to be a nested array.
-    # If compact (RedisGraph protocol v2)
+    # If compact (FalkorDB wire protocol)
     # The resultset is an array w/ three elements:
     # 0] Node/Edge key names w/ the ordinal position used in [1]
     #    en lieu of the name to compact the result set.

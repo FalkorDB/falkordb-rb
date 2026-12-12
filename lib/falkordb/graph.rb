@@ -1,13 +1,5 @@
-require 'redis'
-
-require_relative 'redisgraph/errors.rb'
-require_relative 'redisgraph/query_result.rb'
-require_relative 'redisgraph/connection.rb'
-
-class RedisGraph
-  attr_accessor :connection
-  attr_accessor :graphname
-  attr_accessor :metadata
+class FalkorDB::Graph
+  attr_reader :graphname
 
   class Metadata
     def initialize(opts = {})
@@ -41,15 +33,13 @@ class RedisGraph
       res = @connection.call("GRAPH.QUERY", @graphname, "CALL #{procedure}()")
       res[1].flatten
     rescue Redis::CommandError => e
-      raise CallError, e
+      raise FalkorDB::CallError, e
     end
   end
 
-  # The RedisGraph constructor instantiates a Redis connection
-  # and validates that the graph module is loaded
-  def initialize(graph, redis_options = {})
+  def initialize(graph, connection)
     @graphname = graph
-    connect_to_server(redis_options)
+    @connection = connection
     @metadata = Metadata.new(graphname: @graphname,
                              connection: @connection)
   end
@@ -57,23 +47,23 @@ class RedisGraph
   # Execute a command and return its parsed result
   def query(command)
     resp = @connection.call('GRAPH.QUERY', @graphname, command, '--compact')
-    QueryResult.new(resp,
+    FalkorDB::QueryResult.new(resp,
                     metadata:   @metadata)
   rescue Redis::CommandError => e
-    raise QueryError, e
+    raise FalkorDB::QueryError, e
   end
 
   # Return the execution plan for a given command
   def explain(command)
     @connection.call('GRAPH.EXPLAIN', @graphname, command)
   rescue Redis::CommandError => e
-    raise ExplainError, e
+    raise FalkorDB::ExplainError, e
   end
 
   # Delete the graph and all associated keys
   def delete
     @connection.call('GRAPH.DELETE', @graphname)
   rescue Redis::CommandError => e
-    raise DeleteError, e
+    raise FalkorDB::DeleteError, e
   end
 end
