@@ -1,4 +1,5 @@
 [![Tests](https://github.com/FalkorDB/falkordb-rb/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/FalkorDB/falkordb-rb/actions/workflows/test.yml)
+[![Gem Version](https://img.shields.io/gem/v/falkordb)](https://rubygems.org/gems/falkordb)
 [![License](https://img.shields.io/github/license/FalkorDB/falkordb-rb)](LICENSE)
 [![Discussions](https://img.shields.io/badge/Discussions-FalkorDB-blue)](https://github.com/orgs/FalkorDB/discussions)
 [![Discord](https://img.shields.io/discord/1146782921294884966?style=flat-square)](https://discord.gg/6M4QwDXn2w)
@@ -12,14 +13,20 @@ Cypher, inspect execution plans, and delete graphs from Ruby.
 
 ## Installation
 
-Install from GitHub by adding this to your Gemfile:
+Requires Ruby 3.3 or later. Add the gem to your Gemfile:
 
 ```ruby
-gem 'falkordb', github: 'FalkorDB/falkordb-rb'
+gem 'falkordb'
 ```
 
 ```sh
 bundle install
+```
+
+Or install it directly:
+
+```sh
+gem install falkordb
 ```
 
 ## Usage
