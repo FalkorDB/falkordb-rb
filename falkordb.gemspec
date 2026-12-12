@@ -15,6 +15,15 @@ Gem::Specification.new do |s|
 
   s.authors = ['FalkorDB']
 
+  s.required_ruby_version = '>= 3.3'
+
+  s.metadata = {
+    'source_code_uri' => 'https://github.com/FalkorDB/falkordb-rb',
+    'changelog_uri' => 'https://github.com/FalkorDB/falkordb-rb/releases',
+    'bug_tracker_uri' => 'https://github.com/FalkorDB/falkordb-rb/issues',
+    'rubygems_mfa_required' => 'true'
+  }
+
   s.files = Dir['lib/**/*.rb'] + %w[README.md LICENSE]
 
   s.add_runtime_dependency('redis', '~> 4')
